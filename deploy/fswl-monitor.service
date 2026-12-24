@@ -1,0 +1,23 @@
+[Unit]
+Description=FUTSU Monitor Board
+After=network.target
+
+[Service]
+Type=simple
+User=fswl-monitor
+Group=fswl-monitor
+WorkingDirectory=/opt/fswl-monitor
+Environment=LANG=C.UTF-8
+EnvironmentFile=/etc/fswl-monitor.env
+ExecStart=/usr/bin/java -Xms32m -Xmx192m -XX:+UseSerialGC -jar /opt/fswl-monitor/fswl-monitor.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

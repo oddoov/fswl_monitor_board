@@ -1,0 +1,19 @@
+[Unit]
+Description=FUTSU Host Agent
+After=network-online.target
+
+[Service]
+Environment=LANG=C.UTF-8
+User=fswl-probe
+Group=fswl-probe
+EnvironmentFile=/etc/fswl-probe.env
+ExecStart=/usr/bin/python3 -I -u /opt/fswl-probe/fswl-agent.py run
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=no
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
