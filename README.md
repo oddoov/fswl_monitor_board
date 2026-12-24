@@ -17,7 +17,7 @@
 
 > [!IMPORTANT]
 > **想先看界面？** 在 Linux 或 macOS 上运行本地预览即可，无需 7DG、域名或数据库。
-> **准备上线？** 当前生产版复用同机 7DG 的管理员鉴权与 HTTPS 站点。仓库包含监控系统、两种探针、7DG 嵌入脚本和发布台。7DG 成绩系统本身是独立项目。
+> **准备上线？** 当前生产版复用同机 7DG 的管理员鉴权与 HTTPS 站点。仓库包含监控系统、两种探针、7DG 嵌入脚本和发布台。[7DG 成绩系统](https://github.com/oddoov/7day_grades) 也已开源，首次建站请先看 [7DG 部署指南](https://github.com/oddoov/7day_grades/blob/main/DEPLOYMENT.md)。
 
 ## 可以做什么
 
@@ -270,7 +270,8 @@ python3 /opt/fswl-probe/fswl-agent.py uninstall
 - 正式模式下，面板从同源站点的 `localStorage` 读取 `seven-dg-token`。后端携带 Bearer 令牌调用本机 `GET /api/auth/permissions`，只允许返回 `role = ADMIN` 的用户读写管理接口。
 - [首页脚本](frontend/public/7dg-status.js) 还会读取 `seven-dg-profile` 的角色，在 `.dashboard-page > .metric-strip` 后插入状态栏。它从 `/monitor/api/summary` 获取数据。
 - 安装器需要 `GET /api/site-content` 返回含 `brandNameZh` 的 JSON，未登录访问权限接口应返回 401 或 403。默认鉴权地址为 `http://127.0.0.1:8080`。
-- 重新构建 7DG 前端时，在它的 `index.html` 中保留下面的标签，放在 `</body>` 之前。已经存在时无需重复添加。
+- 使用 [7DG 开源版](https://github.com/oddoov/7day_grades) 时，可在 7DG 的 `frontend` 目录运行 `VITE_MONITOR_ENABLED=true npm run build`。这个选项会在构建时加入状态栏脚本。只在监控服务和同站点 `/monitor/` 反代配置好后启用。
+- 如果使用自行维护的 7DG 前端，请检查生成的 `index.html`，确保在 `</body>` 之前只加载一次以下脚本。
 
 ```html
 <script defer src="/monitor/7dg-status.js"></script>
