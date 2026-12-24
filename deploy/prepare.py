@@ -2,20 +2,21 @@
 import re
 from pathlib import Path
 
-DOMAIN = '7dg.itfswl.top'
+from site_config import DEFAULT_DOMAIN, checked_domain
 TAG = '<script defer src="/monitor/7dg-status.js"></script>'
 START = '    # FUTSU monitor begin'
 END = '    # FUTSU monitor end'
 
 
-def prepare(config, snippet):
+def prepare(config, snippet, domain=DEFAULT_DOMAIN):
+    checked_domain(domain)
     # Locate the TLS server by directives, independent of brace indentation.
     starts = list(re.finditer(r'(?m)^[ \t]*server\s*\{', config))
     matches = []
     for i, start in enumerate(starts):
         block = config[start.end():starts[i+1].start() if i+1 < len(starts) else len(config)]
         names = re.findall(r'(?m)^\s*server_name\s+([^;]+);', block)
-        if not any(DOMAIN in n.split() for n in names):
+        if not any(domain in n.split() for n in names):
             continue
         if not re.search(r'(?m)^\s*listen\s+(?:[^;\s]+:)?443(?:\s|;)', block):
             continue
@@ -41,18 +42,22 @@ def prepare(config, snippet):
 
 
 def main():
+    domain = checked_domain(Path("site.domain").read_text(encoding="ascii").strip())
+    if domain.endswith('.invalid'):
+        raise SystemExit('请使用真实域名构建安装包。')
     candidates = set()
     for folder in ['/www/server/panel/vhost/nginx', '/etc/nginx/sites-enabled', '/etc/nginx/conf.d']:
         for path in Path(folder).glob('*'):
             if not path.is_file() or (folder.endswith('nginx') or folder.endswith('conf.d')) and path.suffix != '.conf':
                 continue
             content = path.read_text(errors='replace')
-            if re.search(r'(?m)^\s*server_name\s+[^;]*\b7dg\.itfswl\.top\b', content) and re.search(r'(?m)^\s*listen\s+(?:[^;\s]+:)?443(?:\s|;)', content):
+            names = re.findall(r'(?m)^\s*server_name\s+([^;]+);', content)
+            if any(domain in line.split() for line in names) and re.search(r'(?m)^\s*listen\s+(?:[^;\s]+:)?443(?:\s|;)', content):
                 candidates.add(path.resolve())
     if len(candidates) != 1:
         raise SystemExit('无法唯一定位 7dg 的 HTTPS 配置，未修改站点。')
     conf = candidates.pop()
-    new_config, root = prepare(conf.read_text(),Path('nginx.inc').read_text())
+    new_config, root = prepare(conf.read_text(),Path('nginx.inc').read_text(),domain)
     entry = (root/'index.html').resolve()
     html = entry.read_text()
     if 'id="root"' not in html or '</body>' not in html or '/assets/' not in html:

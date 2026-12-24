@@ -9,7 +9,7 @@ struct ProbeLogin: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("连接 FUTSU 探针", systemImage: "waveform.path.ecg").font(.title2.bold())
-            Text("使用 7dg.itfswl.top 管理员账号读取节点状态。登录仅在本次打开期间有效。").foregroundStyle(.secondary).lineSpacing(3)
+            Text(Site.configured ? "使用 \(Site.domain) 管理员账号读取节点状态。登录仅在本次打开期间有效。" : "尚未配置主面板域名。请填写 deploy/site.local.json 后重新构建发布台。").foregroundStyle(.secondary).lineSpacing(3)
             TextField("7DG 管理员账号", text: $user)
             SecureField("7DG 登录密码", text: $password)
             if !error.isEmpty { Text(error).foregroundStyle(.red) }
@@ -24,7 +24,7 @@ struct ProbeLogin: View {
                         password = ""
                         login = nil
                     }
-                }.keyboardShortcut(.defaultAction).disabled(login != nil || user.isEmpty || password.isEmpty)
+                }.keyboardShortcut(.defaultAction).disabled(!Site.configured || login != nil || user.isEmpty || password.isEmpty)
             }
         }.controlSize(.large).textFieldStyle(.roundedBorder).padding(26).frame(width: 394)
     }

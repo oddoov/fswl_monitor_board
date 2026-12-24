@@ -5,22 +5,22 @@ trap 'echo "部署未完成。请检查上方错误信息。"; read -r -p "按�
 bundle=release/fswl-monitor-hk.tar.gz
 shasum -a 256 -c release/SHA256SUMS
 host="$PWD/deploy/hk.known_hosts"
-address=38.76.197.174
-fingerprint=SHA256:WyP63xiiTJLylTSTGzK8654CRoZfCMOFUcJez4o1DqY
-if [[ $(wc -l < "$host") -ne 1 || $(awk '{print $1}' "$host") != "$address" ||
-      $(ssh-keygen -E sha256 -lf "$host" | awk '{print $2}') != "$fingerprint" ]]; then
-    echo "项目中的香港主机公钥与预期不符，已停止。"
+target=$(python3 -B deploy/site_config.py ssh)
+read -r address fingerprint <<< "$target"
+domain=$(python3 -B deploy/site_config.py domain)
+if [[ $domain = *.invalid || $(tar -xOzf "$bundle" site.domain) != "$domain" ]]; then
+    echo '安装包与站点配置不匹配，请核对 deploy/site.local.json 并重新构建。'
     exit 1
 fi
 digest=$(shasum -a 256 "$bundle" | awk '{print $1}')
-echo "香港服务器 $address 的 ED25519 指纹须与云厂商控制台一致。"
+echo "目标服务器 $address 的 ED25519 指纹须与云厂商控制台一致。"
 echo "请在云厂商控制台执行 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub"
 echo "预期指纹 $fingerprint"
 read -r -p "确认指纹一致后输入 yes 继续，其他输入取消： " confirmed
 if [[ $confirmed != yes ]]; then echo "已取消，未连接服务器。"; exit 0; fi
-echo "正在连接香港主机 ${address}，密码由 SSH 在终端直接读取。"
+echo "正在连接目标主机 ${address}，密码由 SSH 在终端直接读取。"
 if ssh -F /dev/null -T -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
-    -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+    -o NumberOfPasswordPrompts=1 -o ForwardAgent=no -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
     -o UserKnownHostsFile="$host" -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no \
     "root@$address" "set -eu
     echo 'SSH 登录成功，正在上传部署包。'

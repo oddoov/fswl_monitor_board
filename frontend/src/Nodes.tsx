@@ -3,7 +3,7 @@ import {Check, ChevronRight, Copy, Monitor, Plus, RotateCcw, Server, Settings2, 
 import {active, bytes, time, type Host, type Snapshot} from "./data";
 
 declare const __PROBES__: {linux:string,windows:string};
-const root = "https://7dg.itfswl.top/monitor/";
+const root = "https://" + __FSWL_DOMAIN__ + "/monitor/";
 const commands = {
   Linux: "curl -fsS "+root+"fswl-agent.py -o /root/fswl-agent.py && echo '"+__PROBES__.linux+"  /root/fswl-agent.py' | sha256sum -c - && python3 /root/fswl-agent.py",
   Windows: "$p = Join-Path $HOME 'fswl-agent.ps1'; Invoke-WebRequest -UseBasicParsing '"+root+"fswl-agent.ps1' -OutFile $p -ErrorAction Stop; if ((Get-FileHash $p).Hash -ne '"+__PROBES__.windows+"') { throw 'SHA256 mismatch' }; & $p"
@@ -120,11 +120,11 @@ function AgentDialog({host,close,refresh}:{
         <button disabled={busy} className="danger" onClick={()=>update("remove")}>确认移除</button></div>
     </> : invite ? <>
       <p>在「{invite.name}」上安装探针。每台服务器使用自己的配对码。</p>
-      {location.hostname!=="7dg.itfswl.top" && <p className="warning">本地预览配对码仅用于测试。请在香港主面板生成正式配对码。</p>}
+      {location.origin!=="https://"+__FSWL_DOMAIN__ && <p className="warning">当前地址与配置的主面板不一致。请在正式站点生成配对码。</p>}
       <div className="ranges">{(["Linux","Windows"] as const).map(key=>
         <button key={key} aria-pressed={os===key} onClick={()=>setOs(key)}>{key==="Linux"?<Server size={16}/>:<Monitor size={16}/>}{key}</button>)}</div>
       <h3>1　{os==="Linux"?"在 root 终端执行":"以管理员身份运行 PowerShell"}</h3>
-      <small>{os==="Linux"?"需要 Python 3、curl 和 systemd，可用宝塔终端。":"适用于 Windows Server 2016+，需要 Windows PowerShell 5.1。"}</small>
+      <small>{os==="Linux"?"需要 Python 3、curl、sudo 和 systemd，可用宝塔终端。":"适用于 Windows Server 2016+，需要 Windows PowerShell 5.1。"}</small>
       <CopyText value={commands[os]} label="安装命令"/>
       <h3>2　按提示粘贴一次性配对码</h3>
       <small>15 分钟内有效，{time(invite.expires)} 到期。输入时不会显示明文。</small>
@@ -143,7 +143,7 @@ function AgentDialog({host,close,refresh}:{
           </button>
           <small>{active(host)?"仅在线探针支持重启。请确认主机当前没有重要任务。":"服务器离线或尚未接入，无法重启。"}</small>
         </>}
-      </> : <p>下一步可选择 Linux 或 Windows 安装命令。探针只向香港主机上报指标，无需填写服务器密码。</p>}
+      </> : <p>下一步可选择 Linux 或 Windows 安装命令。探针通过 HTTPS 上报指标，并能接收管理员确认的重启请求。无需填写服务器密码。</p>}
       <div className="row">
         {host?<button className="erase" disabled={busy} type="button" onClick={()=>{setError("");setRemoving(true);}}><Trash2 size={16}/>移除</button>:
           <button type="button" className="quiet" onClick={close}>取消</button>}

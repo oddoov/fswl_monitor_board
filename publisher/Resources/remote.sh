@@ -1,7 +1,7 @@
 #!/bin/bash
 # SSH stdin carries the archive. All arguments are passed separately to bash -c.
 set -euo pipefail
-kind=$1 digest=$2 web=$3 jar=$4 unit=$5 health=$6
+kind=$1 digest=$2 web=$3 jar=$4 unit=$5 health=$6 domain=${7:-}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
@@ -12,6 +12,10 @@ mkdir unpack
 tar -xzf bundle.tgz -C unpack
 cd unpack
 if [[ "$kind" = monitor || "$kind" = custom ]]; then
+    if [[ "$kind" = monitor && "$(cat site.domain)" != "$domain" ]]; then
+        echo '安装包与发布台配置的域名不一致，请检查配置并重新构建。'
+        exit 1
+    fi
     bash install.sh
     exit 0
 fi
@@ -26,7 +30,8 @@ if [[ -n "$jar" ]]; then
     systemctl show -p ExecStart "$unit" | grep -F -- "$jar" >/dev/null || { echo '服务启动路径与 JAR 不匹配。'; exit 1; }
 fi
 verify_site() {
-    curl --max-time 10 --resolve 7dg.itfswl.top:443:127.0.0.1 --noproxy '*' -fsS https://7dg.itfswl.top/ -o served.html
+    [[ $domain =~ ^[a-z0-9.-]+$ && $domain != *.invalid ]] || { echo '请检查站点域名。'; return 1; }
+    curl --max-time 10 --resolve "$domain:443:127.0.0.1" --noproxy '*' -fsS "https://$domain/" -o served.html
     cmp -s served.html "$web/index.html" || { echo '配置目录与在线首页不一致。'; return 1; }
 }
 if [[ "$kind" = grades ]]; then verify_site; fi

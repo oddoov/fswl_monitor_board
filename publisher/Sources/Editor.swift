@@ -88,7 +88,7 @@ struct Editor: View {
         }
         if draft.kind.builtIn {
             Section("更新内容") {
-                Text(draft.kind == .monitor ? "重新构建监控面板，使用项目自带的安装脚本备份并更新 7dg.itfswl.top 的 /monitor/，重启 fswl-monitor 并检查站点。" : "重新构建网页和后端，保留服务器 .env。重启可能中断成绩同步，Flyway 可能更新数据库，发布前请确认已有数据库备份。")
+                Text(draft.kind == .monitor ? "重新构建监控面板，使用项目自带的安装脚本备份并更新 \(Site.domain) 的 /monitor/，重启 fswl-monitor 并检查站点。" : "重新构建网页和后端，保留服务器 .env。重启可能中断成绩同步，Flyway 可能更新数据库，发布前请确认已有数据库备份。")
                     .foregroundStyle(.secondary).lineSpacing(3)
             }
         }

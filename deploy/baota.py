@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory(prefix="fswl-") as workspace:
     if sys.argv[1:] == ["--check"]:
         sys.exit(0)
     if os.geteuid() != 0 or not sys.platform.startswith("linux"):
-        sys.exit("请在香港 Linux 服务器有管理员权限的终端中运行。")
+        sys.exit("请在目标 Linux 服务器有管理员权限的终端中运行。")
     print("开始检查 7DG 网站和运行环境。", flush=True)
     sys.exit(subprocess.call(["bash", "install.sh"], cwd=workspace))
 '''

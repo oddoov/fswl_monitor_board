@@ -73,12 +73,15 @@ struct Site: Identifiable, Codable {
         return "\(address) ssh-ed25519 \(keyData?.base64EncodedString() ?? "")\n"
     }
 
+    static let domain = Bundle.main.object(forInfoDictionaryKey: "MonitorDomain") as? String ?? "monitor.example.invalid"
+    static var configured: Bool { !domain.hasSuffix(".invalid") }
+
     static func defaults(root: URL) -> [Site] {
         var board = Site()
         board.name = "服务器监控"
         board.kind = .monitor
-        board.host = "38.76.197.174"
-        board.key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEbXr4c9lHn4q7VnGjdilW6tvupszDBKCe3Q21tX37xc"
+        board.host = Bundle.main.object(forInfoDictionaryKey: "InitialHost") as? String ?? ""
+        board.key = Bundle.main.object(forInfoDictionaryKey: "InitialHostKey") as? String ?? ""
         board.folder = root.path
         board.unit = "fswl-monitor"
         board.node = "local"
@@ -89,7 +92,7 @@ struct Site: Identifiable, Codable {
         grades.folder = root.deletingLastPathComponent().appendingPathComponent("7day_grades").path
         grades.output = "frontend/dist"
         grades.jar = "backend/target/seven-dg-backend-0.0.1-SNAPSHOT.jar"
-        grades.webRoot = "/www/wwwroot/7dg.tfswl.top/dist"
+        grades.webRoot = Bundle.main.object(forInfoDictionaryKey: "GradesRoot") as? String ?? "/var/www/grades/dist"
         grades.remoteJar = "/www/wwwroot/7dg-backend/" + grades.jar
         grades.unit = "seven-dg"
         grades.health = "http://127.0.0.1:8080/api/site-content"

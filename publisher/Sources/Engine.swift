@@ -46,6 +46,9 @@ struct Engine {
 
     func run() throws -> String {
         try site.validate(localOnly: job == .build)
+        if job == .deploy && site.kind.builtIn && !Site.configured {
+            throw Failure("请填写 deploy/site.local.json 并重新构建发布台。")
+        }
         let fm = FileManager.default
         let work = URL(fileURLWithPath: "/private/tmp/futsu-" + UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -110,7 +113,7 @@ struct Engine {
 
     func remoteCommand(_ script: String, _ digest: String) -> String {
         let args = [script, "--", site.kind.rawValue, digest, site.kind.usesWeb ? site.webRoot : "",
-                    site.kind.usesJar ? site.remoteJar : "", site.kind.usesJar ? site.unit : "", site.kind.usesJar ? site.health : ""]
+                    site.kind.usesJar ? site.remoteJar : "", site.kind.usesJar ? site.unit : "", site.kind.usesJar ? site.health : "", Site.domain]
         return "bash -c " + args.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
     }
 

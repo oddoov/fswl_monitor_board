@@ -19,7 +19,7 @@ clang -Wall -Werror -c Sources/Prompt.c -o .build/Prompt.o
 swiftc -module-cache-path .build/modules -import-objc-header Sources/Bridge.h Sources/*.swift .build/Prompt.o -o "$bin/Publisher"
 swift -module-cache-path .build/modules Icon.swift
 iconutil -c icns .build/AppIcon.iconset -o "$res/AppIcon.icns"
-cp Resources/package.sh Resources/remote.sh "$res/"
+cp Resources/package.sh Resources/remote.sh ../LICENSE "$res/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -38,6 +38,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 plutil -insert InitialProject -string "$(dirname "$PWD")" "$app/Contents/Info.plist"
+python3 -B ../deploy/site_config.py publisher "$app/Contents/Info.plist"
 codesign --force --sign - --options runtime "$bin/AskPass"
 codesign --force --sign - --options runtime "$app"
 codesign --verify --deep --strict "$app"

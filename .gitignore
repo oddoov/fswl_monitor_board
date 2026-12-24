@@ -21,3 +21,15 @@ __pycache__/
 .DS_Store
 release/
 *.log
+/deploy/site.local.json
+/deploy/*.known_hosts
+/deploy/*.fingerprint
+*.local.env
+*.local.json
+*.jks
+*.keystore
+*.db
+*.sqlite*
+*.bak
+.idea/
+.vscode/

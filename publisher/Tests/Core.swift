@@ -9,7 +9,7 @@ final class Fixture: URLProtocol {
     override func stopLoading() {}
     override func startLoading() {
         let url = request.url!
-        precondition(url.host == "7dg.itfswl.top" && url.scheme == "https")
+        precondition(url.host == Site.domain && url.scheme == "https")
         let body: String
         if url.path == "/api/auth/login" {
             precondition(request.httpMethod == "POST")
@@ -40,7 +40,9 @@ final class Fixture: URLProtocol {
         precondition(!fm.fileExists(atPath: cached.path))
         for tool in [PublisherTool.package, .remote, .askPass] {
             let file = try tool.location()
-            precondition(file.path == moved.appendingPathComponent("Contents/" + tool.rawValue).path)
+            // proc_pidpath resolves /var to /private/var on macOS, while Bundle may preserve it.
+            let expected = moved.appendingPathComponent("Contents/" + tool.rawValue)
+            precondition(file.resolvingSymlinksInPath().path == expected.resolvingSymlinksInPath().path)
         }
         let package = try PublisherTool.package.location()
         let hidden = package.appendingPathExtension("missing")
@@ -56,8 +58,19 @@ final class Fixture: URLProtocol {
 
         let root = URL(fileURLWithPath:FileManager.default.currentDirectoryPath).deletingLastPathComponent()
         var sites = Site.defaults(root:root)
+        // Test a standalone checkout without relying on local SSH keys or a sibling 7DG checkout.
         for i in sites.indices {
-            precondition(sites[i].fingerprint == "SHA256:WyP63xiiTJLylTSTGzK8654CRoZfCMOFUcJez4o1DqY")
+            sites[i].host = "192.0.2.5"
+            var fixtureKey = Data([0,0,0,11] + Array("ssh-ed25519".utf8) + [0,0,0,32])
+            fixtureKey.append(Data(repeating: 42, count: 32))
+            sites[i].key = "ssh-ed25519 " + fixtureKey.base64EncodedString()
+            if i == 1 && !fm.fileExists(atPath: sites[i].folder) {
+                if CommandLine.arguments.contains("--build") {
+                    throw Failure("完整构建需要同级的 7DG 项目。")
+                }
+                sites[i].folder = root.path
+            }
+            precondition(sites[i].fingerprint.hasPrefix("SHA256:") && sites[i].fingerprint.count == 50)
             precondition(!sites[i].ready && (try? sites[i].validate()) == nil)
             sites[i].confirmed = true
             try sites[i].validate()

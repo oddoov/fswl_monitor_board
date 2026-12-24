@@ -59,10 +59,10 @@ if install_build web 000 "$LIVE" '' '' ''; then exit 1; fi
 echo 'new jar' > out/stage/app.jar
 archive
 touch home/fail
-if install_build grades "$digest" "$LIVE" "$JAR" seven-dg http://127.0.0.1/; then exit 1; fi
+if install_build grades "$digest" "$LIVE" "$JAR" seven-dg http://127.0.0.1/ grades.example.org; then exit 1; fi
 [[ $(cat test.jar) = 'old jar' && $(cat public/index.html) = 'old index' && ! -f public/assets/more.js ]]
 [[ $(cat public/assets/app.js) = 'old js' && $(wc -l < home/restarts) -eq 2 ]]
-install_build grades "$digest" "$LIVE" "$JAR" seven-dg http://127.0.0.1/
+install_build grades "$digest" "$LIVE" "$JAR" seven-dg http://127.0.0.1/ grades.example.org
 [[ $(cat test.jar) = 'new jar' && $(cat public/index.html) = 'new index' && -f public/assets/more.js ]]
 [[ $(cat public/.env) = protected ]]
 install_build web "$digest" "$LIVE" '' '' ''

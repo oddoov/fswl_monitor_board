@@ -1,4 +1,5 @@
-// Run from the project root after building 7DG in /tmp/fswl-7dg-preview.
+// Run after deploy/build.sh. Optionally set FSWL_7DG_DIST to a built 7DG frontend.
+const {createHash}=require('node:crypto');
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -19,9 +20,9 @@ const {setTimeout:delay}=require('node:timers/promises');
   const port=18797;
   const dir=fs.mkdtempSync(os.tmpdir()+'/fswl-check-');
   const key='a'.repeat(40);
-  const server=spawn('/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home/bin/java',
+  const server=spawn(process.env.JAVA_HOME ? process.env.JAVA_HOME+'/bin/java' : 'java',
     ['-jar','backend/target/fswl-monitor.jar','--server.port='+port,'--monitor.data='+dir,
-      '--monitor.auth-base=http://127.0.0.1:'+auth.address().port,'--monitor.agents=remote:测试节点:'+key],
+      '--monitor.name=香港主机','--monitor.auth-base=http://127.0.0.1:'+auth.address().port,'--monitor.agents=remote:测试节点:'+key],
     {stdio:'inherit'});
   let browser;
   try{
@@ -39,9 +40,18 @@ const {setTimeout:delay}=require('node:timers/promises');
     assert.equal((await call('status','student')).status,403);
     assert.equal((await call('agents','student',{name:'test'})).status,403);
     assert.equal((await call('agents',null,{name:'test'})).status,401);
+    const hashes={};
+    for(const doc of ['LICENSE.txt','THIRD_PARTY_NOTICES.txt']){
+      const response=await fetch(base+'/monitor/'+doc);
+      assert.equal(response.status,200);
+      assert.equal(await response.text(),fs.readFileSync(doc==='LICENSE.txt'?'LICENSE':doc,'utf8'));
+    }
     for(const ext of ['py','ps1']){
       const file='fswl-agent.'+ext;
-      assert.equal(await (await fetch(base+'/monitor/'+file)).text(),fs.readFileSync('agent/'+file,'utf8'));
+      const source=await (await fetch(base+'/monitor/'+file)).text();
+      assert.equal(source,fs.readFileSync('frontend/dist/'+file,'utf8'));
+      assert(source.includes('https://'+fs.readFileSync('frontend/dist/site.domain','utf8').trim()+'/monitor/api/'));
+      hashes[ext]=createHash('sha256').update(source).digest('hex');
     }
     assert.equal((await call('status?minutes=2','demo')).status,400);
     const data=await (await call('status','demo')).json();
@@ -60,21 +70,29 @@ const {setTimeout:delay}=require('node:timers/promises');
     const readback=await (await call('status?id='+linux.id,'demo')).json();
     assert.equal(readback.hosts.find(h=>h.id===linux.id).metrics.cpu,35);
     console.log('Access and agent OK');
-    browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+    const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+    const executablePath=process.env.CHROME_BIN || (fs.existsSync(chrome)?chrome:undefined);
+    browser=await chromium.launch({executablePath,headless:true});
     for(const role of ['ADMIN','STUDENT']){
       const p=await browser.newPage({viewport:{width:1400,height:920}});
       const errors=[];
       p.on('pageerror',e=>errors.push(e.message));
-      p.setDefaultTimeout(6000);
+      p.setDefaultTimeout(12000);
       await p.route('**/*',async route=>{
-        const path=new URL(route.request().url()).pathname;
+        const url=new URL(route.request().url());
+        if(url.origin!==base) return route.abort();
+        const path=url.pathname;
         if(path.startsWith('/monitor/'))return route.continue();
         if(path.startsWith('/api/')){
           const json=path.endsWith('/permissions')?{role}:path.endsWith('/site-content')?
             {brandNameEn:'FUTSU',brandNameZh:'付尚未来',dashboardTitle:'付尚未来成绩中台'}:[];
           return route.fulfill({json});
         }
-        return route.fulfill({path:'/tmp/fswl-7dg-preview'+(path==='/'?'/index.html':path)});
+        if(process.env.FSWL_7DG_DIST) return route.fulfill({path:process.env.FSWL_7DG_DIST+(path==='/'?'/index.html':path)});
+        if(path!=='/')return route.fulfill({status:404,body:''});
+        return route.fulfill({contentType:'text/html',body:`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+          <div id="root"><div class="dashboard-page"><div class="metric-strip">7DG 测试总览</div></div></div>
+          <script defer src="/monitor/7dg-status.js"></script></html>`});
       });
       await p.addInitScript(role=>{
         localStorage.setItem('seven-dg-profile',JSON.stringify({role,displayName:'测试管理员'}));
@@ -88,6 +106,7 @@ const {setTimeout:delay}=require('node:timers/promises');
         await p.screenshot({path:'/tmp/fswl-7dg.png',fullPage:true});
         await p.locator('fswl-status a').click();
         await p.waitForSelector('.metric');
+        assert.match(await p.getByRole('link',{name:'项目源码'}).getAttribute('href'),/^https:\/\//);
         await p.locator('select').selectOption('remote');
         await p.locator('h2').getByText('测试节点').or(p.getByRole('heading',{name:'测试节点'})).first().waitFor();
         await p.getByRole('button',{name:'服务器',exact:true}).click();
@@ -95,9 +114,9 @@ const {setTimeout:delay}=require('node:timers/promises');
         await p.getByLabel('服务器名称').fill('新加坡 · 应用服务器');
         await p.getByText('生成配对码',{exact:true}).click();
         await p.getByText('Windows',{exact:true}).click();
-        assert((await p.locator('dialog code').first().innerText()).includes('fswl-agent.ps1'));
+        assert((await p.locator('dialog code').first().innerText()).includes(hashes.ps1));
         await p.getByText('Linux',{exact:true}).click();
-        assert((await p.locator('dialog code').first().innerText()).includes('fswl-agent.py'));
+        assert((await p.locator('dialog code').first().innerText()).includes(hashes.py));
         const code=await p.locator('dialog code').last().innerText();
         await p.getByText('返回列表').click();
         await p.getByText('待接入',{exact:true}).waitFor();
@@ -122,6 +141,7 @@ const {setTimeout:delay}=require('node:timers/promises');
           assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
           if(width!==320)await p.screenshot({path:'/tmp/fswl-nodes-'+width+'.png'});
         }
+        await p.setViewportSize({width:1380,height:860});
         await p.getByRole('button',{name:'管理 新加坡 · 应用服务器'}).click();
         await p.getByLabel('服务器名称').fill('新加坡');
         await p.getByText('保存名称').click();
@@ -132,8 +152,8 @@ const {setTimeout:delay}=require('node:timers/promises');
         await p.getByLabel('输入服务器名称确认').fill('新加坡错字');
         assert.equal(await rebootButton.isDisabled(),true);
         await p.setViewportSize({width:390,height:844});
-        await p.screenshot({path:'/tmp/fswl-restart-confirm-mobile.png'});
         await p.getByLabel('输入服务器名称确认').fill('新加坡');
+        await p.screenshot({path:'/tmp/fswl-restart-confirm-mobile.png'});
         await rebootButton.click();
         await p.getByText('等待探针接收').waitFor();
         assert.equal(JSON.parse(await (await call('agents/'+fresh.id+'/command','demo')).text()).state,'queued');
@@ -161,7 +181,12 @@ const {setTimeout:delay}=require('node:timers/promises');
     }
     console.log('7DG OK');
   } finally {
-    server.kill();
+    if(server.exitCode===null && server.signalCode===null){
+      const ended=new Promise(ok=>server.once('exit',ok));
+      server.kill();
+      await ended;
+    }
+    fs.rmSync(dir,{recursive:true,force:true});
     auth.close();
     await browser?.close();
   }

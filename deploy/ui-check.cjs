@@ -1,7 +1,9 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 ;(async()=>{
-const b=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const executablePath=process.env.CHROME_BIN || (require('node:fs').existsSync(chrome)?chrome:undefined)
+const b=await chromium.launch({executablePath,headless:true})
 try{
 const p=await b.newPage({viewport:{width:1440,height:900}})
 p.setDefaultTimeout(7000)

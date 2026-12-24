@@ -1,8 +1,10 @@
 # FUTSU server metrics for Windows PowerShell 5.1 / Windows Server 2016+
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 oddoov | https://github.com/oddoov/fswl_monitor_board
 [CmdletBinding()]
 param([switch]$Run, [switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
-$baseUrl = 'https://7dg.itfswl.top/monitor/api/'
+$baseUrl = 'https://monitor.example.invalid/monitor/api/'
 $folder = Join-Path $env:ProgramFiles 'FUTSU Probe'
 $config = Join-Path $folder 'node.json'
 $marker = Join-Path $folder 'reboot.json'

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 oddoov | https://github.com/oddoov/fswl_monitor_board
 """FUTSU host metrics for Linux. Run as root once to install; the service is unprivileged."""
 import getpass
 import json
@@ -14,7 +16,7 @@ from pathlib import Path
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 from urllib.error import HTTPError
 
-BASE = "https://7dg.itfswl.top/monitor/api/"
+BASE = "https://monitor.example.invalid/monitor/api/"
 HOME = Path("/opt/fswl-probe")
 CONFIG = Path("/etc/fswl-probe.env")
 STATE_DIR = Path("/var/lib/fswl-probe")
@@ -34,13 +36,13 @@ def trusted_program(name, locations):
 
 
 SYSTEMCTL = SUDO = VISUDO = USERADD = None
-if sys.platform.startswith("linux"):
+if __name__ == "__main__" and sys.platform.startswith("linux"):
     SYSTEMCTL = trusted_program("systemctl",("/usr/bin/systemctl","/bin/systemctl"))
     SUDO = trusted_program("sudo",("/usr/bin/sudo","/bin/sudo"))
     VISUDO = trusted_program("visudo",("/usr/sbin/visudo","/sbin/visudo","/usr/bin/visudo"))
     USERADD = trusted_program("useradd",("/usr/sbin/useradd","/sbin/useradd","/usr/bin/useradd"))
 SERVICE = """[Unit]
-Description=FUTSU read-only host metrics
+Description=FUTSU host metrics
 After=network-online.target
 
 [Service]
@@ -237,7 +239,7 @@ def install():
         sys.exit("配对失败 HTTP {}。请检查面板版本或重新生成配对码。".format(err.code))
     except (OSError, ValueError, KeyError, TypeError):
         if sudoers.exists(): sudoers.unlink()
-        sys.exit("配对失败，请检查 HTTPS 网络和香港主面板是否已更新。")
+        sys.exit("配对失败，请检查 HTTPS 网络和主面板是否已更新。")
     os.umask(0o077)
     conf = CONFIG.with_suffix(".new")
     conf.write_text("FSWL_ID={}\nFSWL_KEY={}\nFSWL_CONTROL_KEY={}\n".format(result["id"],result["key"],result["controlKey"]))

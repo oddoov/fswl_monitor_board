@@ -31,6 +31,9 @@ nav button i,.ranges i{position:absolute;inset:0;z-index:-1;border-radius:inheri
 .back{margin-top:auto;color:var(--muted);font-size:.87rem}
 .back svg:last-child{margin-left:auto;color:inherit}
 main{margin-left:var(--sidebar)}
+.source-links{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 18px;padding-top:22px;color:var(--muted);font-size:.76rem}
+.source-links a{gap:2px;min-height:32px}
+.source-links a:hover{color:var(--primary);text-decoration:underline}
 .row{justify-content:space-between}
 .wrap{width:min(100%,1420px);padding-inline:clamp(20px,2.6vw,50px);margin:auto}
 header{position:sticky;top:0;z-index:4;backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);background:color-mix(in srgb,var(--bg) 83%,transparent);border-bottom:1px solid var(--border)}

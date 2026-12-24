@@ -12,7 +12,7 @@ import "./nodes.css";
 const tabs = [["监控总览",LayoutDashboard],["服务器",Server],["告警记录",Bell]] as const;
 const ranges = [[15,"15 分钟"],[60,"1 小时"],[360,"6 小时"],[1440,"24 小时"]] as const;
 const local = ["localhost","127.0.0.1"].includes(location.hostname);
-const site = local ? "https://7dg.itfswl.top/" : "/";
+const site = local && !__FSWL_DOMAIN__.endsWith(".invalid") ? "https://" + __FSWL_DOMAIN__ + "/" : "/";
 const pct=(a:number,b:number)=>+(100*a/b).toFixed(1);
 
 function Badge({host}:{host:Host}) {
@@ -126,6 +126,11 @@ function Board() {
           }}/>}
           {view===2 && <Events data={data}/>}
         </>}
+        <footer className="source-links">
+          <a href={__FSWL_SOURCE_URL__} target="_blank" rel="noopener noreferrer">项目源码<ArrowUpRight size={13}/></a>
+          <a href="/monitor/LICENSE.txt" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>
+          <a href="/monitor/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">第三方许可</a>
+        </footer>
       </div>
     </main>
   </div>;

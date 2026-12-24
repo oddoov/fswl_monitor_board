@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-site=7dg.itfswl.top
+site=$(cat site.domain)
+if [[ -z $site || $site = *.invalid ]]; then
+    echo '请在 deploy/site.local.json 配置实际 HTTPS 域名后重新打包。' >&2
+    exit 1
+fi
 app=/opt/fswl-monitor
 unit=/etc/systemd/system/fswl-monitor.service
 envfile=/etc/fswl-monitor.env
@@ -74,7 +78,7 @@ check=(curl --max-time 8 --resolve "$site:443:127.0.0.1" --noproxy '*' -sS)
 "${check[@]}" -f "https://$site/monitor/7dg-status.js" | grep -q 'fswl-status'
 for file in fswl-agent.py fswl-agent.ps1; do
     "${check[@]}" -f "https://$site/monitor/$file" -o "$file"
-    grep -q '7dg.itfswl.top/monitor/api/' "$file"
+    grep -Fq "https://$site/monitor/api/" "$file"
 done
 [[ $("${check[@]}" -o /dev/null -w "%{http_code}" "https://$site/monitor/api/summary") == 401 ]]
 cmp "$backup/index.html" "$entry"

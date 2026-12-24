@@ -48,7 +48,7 @@ final class Probe: ObservableObject {
 
     @MainActor func login(_ username: String, _ password: String) async throws {
         struct Login: Decodable { let accessToken, role: String }
-        var req = URLRequest(url: URL(string: "https://7dg.itfswl.top/api/auth/login")!)
+        var req = URLRequest(url: URL(string: "https://\(Site.domain)/api/auth/login")!)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONEncoder().encode(["username":username, "password":password])
@@ -75,7 +75,7 @@ final class Probe: ObservableObject {
     @MainActor @discardableResult func refresh() async -> Snapshot? {
         guard connected else { return nil }
         let current = generation
-        var req = URLRequest(url: URL(string:"https://7dg.itfswl.top/monitor/api/status?id=local&minutes=15")!)
+        var req = URLRequest(url: URL(string:"https://\(Site.domain)/monitor/api/status?id=local&minutes=15")!)
         req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         do {
             let (data,response) = try await session.data(for: req)

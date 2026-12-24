@@ -1,96 +1,434 @@
+<div align="center">
+
+<img src="frontend/public/mark.svg" width="66" alt="FUTSU">
+
 # FUTSU 服务器监控
 
-独立的 React 19、TypeScript、Vite 前端与 Java 17、Spring Boot 服务。参考哪吒的多节点上报方式，沿用 7DG 的湖光主题、站内账号和权限。香港主机由面板直接采集，其他 Linux 和 Windows Server 节点可安装独立探针。支持只读监控、站内告警，以及经管理员二次确认后向已配对在线节点发送固定的系统重启动作。没有远程终端、任意命令执行或外部消息推送。
+用一个面板查看多台 Linux 和 Windows 服务器的负载、流量与在线状态，在 7DG 首页发现异常。
 
-![FUTSU 监控总览的本机预览](preview/desktop.png)
+[本地体验](#quickstart) · [生产部署](#deploy) · [接入探针](#agents) · [故障排查](#troubleshooting) · [macOS 发布台](publisher/README.md) · [AGPL-3.0](LICENSE)
 
-## 从源码构建
+</div>
 
-在 macOS 或 Linux 上准备 JDK 17、Maven、Node.js 20.19+（含 npm）、Python 3 和 `shasum`，然后在项目根目录执行以下命令。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="preview/dark.png">
+  <img src="preview/desktop.png" alt="桌面监控总览，含 CPU、内存、磁盘和网络速率卡片及历史曲线">
+</picture>
 
-```sh
+> [!IMPORTANT]
+> **想先看界面？** 在 Linux 或 macOS 上运行本地预览即可，无需 7DG、域名或数据库。
+> **准备上线？** 当前生产版复用同机 7DG 的管理员鉴权与 HTTPS 站点。仓库包含监控系统、两种探针、7DG 嵌入脚本和发布台。7DG 成绩系统本身是独立项目。
+
+## 可以做什么
+
+| 场景 | 操作与结果 |
+| --- | --- |
+| 查看主机负载 | 切换节点，对比最近 15 分钟、1 小时、6 小时或 24 小时的 CPU、内存、磁盘与上下行速率 |
+| 接入新服务器 | 在网页生成一次性配对码。探针主动访问面板，目标机无需开放入站监控端口 |
+| 排查故障 | 查看在线、告警、离线、待接入等状态，按时间回看告警和恢复事件 |
+| 远程重启 | 管理员输入完整节点名称，在线探针领取一次固定重启请求，面板跟踪执行结果 |
+| 在 7DG 内查看 | 总览页展示主机负载、在线数量和异常节点，点击「查看监控」进入完整面板 |
+| 从 Mac 发布 | 通过 `.command` 或 [FUTSU 发布台](publisher/README.md) 构建、上传、备份并验证发布 |
+
+<details>
+<summary>展开查看多节点列表、手机界面和 7DG 嵌入效果</summary>
+
+![服务器列表中的本机、配置节点、Linux 与 Windows 测试节点](preview/servers.png)
+
+<p align="center">
+  <img src="preview/mobile.png" width="30%" alt="手机端监控总览">
+  <img src="preview/servers-mobile.png" width="30%" alt="手机端服务器列表">
+  <img src="preview/reboot-mobile.png" width="30%" alt="重启前需要输入服务器名称">
+</p>
+
+![7DG 总览页指标下方的服务器状态栏](preview/7dg.png)
+
+截图来自本机预览和模拟节点。重启示例仅演示确认流程。
+
+</details>
+
+<a id="quickstart"></a>
+
+## 本地体验
+
+准备 Git、Bash、JDK 17、Maven 3.9、Node.js 20.19+、npm、Python 3、`tar` 和 `shasum`。首次构建需要下载 npm 和 Maven 依赖。macOS 会优先通过 `/usr/libexec/java_home -v 17` 选择 JDK。
+
+```bash
+git clone https://github.com/oddoov/fswl_monitor_board.git
+cd fswl_monitor_board
 bash deploy/build.sh
-shasum -a 256 -c release/SHA256SUMS
+java -jar backend/target/fswl-monitor.jar \
+  --monitor.preview=true --monitor.name=本机预览 --monitor.data=./data/preview
 ```
 
-构建会安装前端依赖、运行 Java 测试并生成 `release/fswl-monitor-hk.tar.gz`、`release/fswl-monitor.pyz` 和两种探针。首次构建会从 [配置模板](deploy/monitor.env.example) 生成本地 `deploy/monitor.env`。真实节点密钥只在服务器的 `/etc/fswl-monitor.env` 中设置。修改探针后请重新运行完整构建，让网页安装命令中的 SHA-256 同步更新。
+访问 [http://127.0.0.1:8796/monitor/](http://127.0.0.1:8796/monitor/)。第一次采样后会出现主机读数，网络速率需要两次采样才能计算。按 `Ctrl+C` 结束预览。
 
-仓库保留香港站点的部署地址和 SSH **主机公钥**，本地配置、监控数据和发布包由 Git 忽略。macOS 发布工具的构建与操作见 [FUTSU 发布台](publisher/README.md)。
+> [!WARNING]
+> 预览模式跳过管理员鉴权。保留 `127.0.0.1` 监听，不要把预览服务通过反向代理、端口映射或隧道暴露到公网。请在正式面板生成生产配对码。
 
-## 香港机发布
+没有本机站点配置时，构建使用保留域名 `monitor.example.invalid`。此时可以预览、运行测试和检查安装包，安装器会拒绝对实际站点进行修改。
 
-**宝塔单文件安装**。用香港机宝塔「文件」将 `release/fswl-monitor.pyz` 上传到 `/root/`，无需解压。在已有管理员权限的宝塔终端或云厂商控制台中执行以下命令。
+## 工作原理
 
-```sh
+```mermaid
+flowchart LR
+    U["管理员浏览器"] -->|HTTPS| N["Nginx · 443"]
+    L["Linux 探针"] -->|HTTPS 上报和领取请求| N
+    W["Windows 探针"] -->|HTTPS 上报和领取请求| N
+    N -->|"/ 与 /api/"| G["7DG 网站与权限服务"]
+    N -->|"/monitor/"| B["Spring Boot · 127.0.0.1:8796"]
+    B -->|"验证 ADMIN 身份"| G
+    B --> H["主机本地采样"]
+    B --> D["按小时存储的 JSONL 与节点注册表"]
+```
+
+- **面板主机**由 Java 服务直接采样，对应 `local`，不需要再装探针。生产服务通过 systemd 以 `fswl-monitor` 用户运行。
+- **其他服务器**每台安装一个独立探针。它主动连接面板，约每 5 秒上报一次，约每 10 秒查询一次控制请求。网络中断时会退避重试，缺失的样本不补传。
+- **管理员页面**每 5 秒读取完整状态，7DG 首页每 15 秒读取摘要。访问管理接口时后端会向本机 7DG 校验管理员身份。7DG 不可用时，本地采样和探针上报仍能继续。
+- **数据存储**使用本地文件。历史曲线保留约 24 小时，长时间窗口按时间段取最后一个样本，瞬时峰值可能不显示。告警页最多列出最近 24 小时内的 200 条状态变化。
+
+<a id="deploy"></a>
+
+## 生产部署
+
+### 1. 检查主机与站点
+
+| 位置 | 运行条件 |
+| --- | --- |
+| 构建机 | 与本地体验相同。可以在自己的 Mac 或 Linux 电脑上打包 |
+| 面板主机 | Linux、systemd、`/usr/bin/java` 17+、Python 3、Nginx、curl、tar、sha256sum 和管理员权限 |
+| 现有站点 | 可正常访问的 HTTPS 域名。Nginx 的 TLS 站点须有明确的 `server_name`、443 监听和静态根目录。`/monitor/` 路径可用 |
+| 7DG 后端 | 与面板同机，默认 `http://127.0.0.1:8080`。站点信息和权限接口正常 |
+| 网络 | 对外使用 HTTPS 443。保留 8796 在回环地址。仅通过 SSH 发布时需要从构建机访问主机 SSH |
+
+站点自动发现会检查 `/www/server/panel/vhost/nginx`、`/etc/nginx/sites-enabled` 和 `/etc/nginx/conf.d`。找不到唯一匹配、`/monitor/` 已被其他配置占用、7DG 接口异常或端口冲突时，先处理相应错误再发布。
+
+### 2. 填写站点配置并打包
+
+仅首次使用时复制模板。已有 `deploy/site.local.json` 的机器请直接编辑现有文件。
+
+```bash
+cp -n deploy/site.example.json deploy/site.local.json
+```
+
+编辑 `deploy/site.local.json`。下面是文档示例，替换成自己的真实 HTTPS 域名。宝塔上传方式只需要 `domain`。
+
+```json
+{
+  "domain": "status.example.org",
+  "sshHost": "",
+  "sshFingerprint": "",
+  "gradesRoot": ""
+}
+```
+
+| 字段 | 用途 |
+| --- | --- |
+| `domain` | 小写主机名，不带 `https://`、端口、路径或结尾斜杠。用于网页安装命令、探针上报、Nginx 检查和发布台 |
+| `sshHost` | 可选。Mac SSH 发布使用的 IPv4 地址或主机名，与本地固定公钥文件的第一列一致 |
+| `sshFingerprint` | 可选。通过可信控制台核对的 ED25519 指纹，包含 `SHA256:` 前缀 |
+| `gradesRoot` | 可选。macOS 发布台首次创建 7DG 站点时使用的静态目录。监控安装器从现有 Nginx 配置识别目录 |
+
+```bash
+python3 -B deploy/site_config.py domain
+bash deploy/build.sh
+shasum -a 256 -c release/SHA256SUMS
+python3 release/fswl-monitor.pyz --check
+```
+
+| 产物 | 用途 |
+| --- | --- |
+| `release/fswl-monitor.pyz` | 宝塔或云控制台使用的单文件安装包 |
+| `release/fswl-monitor-hk.tar.gz` | SSH 与 macOS 发布台使用的安装包。文件名保留历史命名，发布目标由配置决定 |
+| `release/fswl-agent.py`、`release/fswl-agent.ps1` | 已写入本站域名的探针，与网页提供的下载文件一致 |
+| `backend/target/fswl-monitor.jar` | 包含监控服务、前端、探针和许可文本的 Spring Boot JAR |
+
+修改站点域名或探针源码后请重新构建，网页中的 SHA-256 会同步更新。`agent/` 下是构建模板，手动安装请使用 `release/` 中生成的文件。安装包会带入 `deploy/monitor.env` 的初始配置，请勿在构建机写入生产密钥。
+
+### 3. 选择一种发布方式
+
+#### 宝塔文件管理或云控制台
+
+将 `release/fswl-monitor.pyz` 上传到目标主机的 `/root/`。在该机的 root 终端执行下面两行。第一行只校验，第二行才安装。
+
+```bash
+python3 /root/fswl-monitor.pyz --check
 python3 /root/fswl-monitor.pyz
 ```
 
-程序会先验证内嵌部署包，再运行同一份安装脚本。只校验安装包可在命令末尾加 `--check`。请勿上传到网站公开目录。若宝塔终端也要求 SSH 登录，可使用云厂商提供的服务器控制台。宝塔面板的登录密码和 Linux 系统密码可能不同。
+安装包无需解压。请放在网站公开目录之外。宝塔面板账号和 Linux 系统账号可以使用不同的凭据。
 
-**Mac SSH 发布**。如果使用下面的方式，无需再运行宝塔安装包。遇到 Permission denied (password) 表示登录未被接受，请停止重复尝试。Broken pipe 表示连接断开，若已开始安装，先在服务器用 `systemctl status fswl-monitor` 检查状态。
+#### Mac 双击部署
 
-在 Mac 上双击项目根目录的 **部署到香港.command**。保持文件夹结构不变。脚本直连香港主机 `38.76.197.174`，跳过本机 SSH 别名配置，使用项目的 `deploy/hk.known_hosts` 固定 ED25519 公钥。请先在云厂商控制台执行 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`，确认结果与脚本显示的 `SHA256:WyP63xiiTJLylTSTGzK8654CRoZfCMOFUcJez4o1DqY` 完全一致后再继续。无法核对时请取消。SSH 直接在终端提示输入密码，输入时没有回显。原 SSH 记录不变。
+1. 在云厂商可信控制台读取 SSH **主机公钥**和指纹。保留 `.pub` 后缀，切勿复制私钥。
 
-1. 脚本校验 release/fswl-monitor-hk.tar.gz，使用一次 SSH 连接上传，并在服务器复核 SHA-256。
-2. 服务器需要 systemd、/usr/bin/java 17+、Python 3、Nginx、curl、可用的 HTTPS 站点与同机的 7dg 后端（默认 127.0.0.1:8080）。会查找宝塔及常规 Nginx 的站点配置，读取真实网站根目录。若找不到唯一匹配、端口冲突或 7dg 检查失败会停止。无需新增数据库或对外开放端口。
-3. 脚本备份站点配置与首页，用独立的 fswl-monitor 用户启动服务，验证采样落盘、页面、匿名拒绝、Nginx 配置和 HTTPS 访问。只在匹配的站点加 /monitor/ 代理和一个首页脚本标签，保留现有的成绩系统资源及后端。部署失败会尝试回滚，手工回滚可使用终端输出的 bash /var/backups/fswl-monitor/对应时间/rollback.sh。手工回滚会恢复该次备份的完整首页与站点配置，请先核对是否有更新。
-4. 登入 https://7dg.itfswl.top/ 的管理员账号。在总览的指标栏下查看服务器状态，点“查看监控”进入 https://7dg.itfswl.top/monitor/ 。线上登录和采样需在部署后验证。
+   ```bash
+   cat /etc/ssh/ssh_host_ed25519_key.pub
+   ssh-keygen -E sha256 -lf /etc/ssh/ssh_host_ed25519_key.pub
+   ```
 
-每次读数都通过本机 7dg 的 /api/auth/permissions 校验 ADMIN 身份。监控服务不保存站内令牌。7dg 不可用时面板会停止授权新的读取，监控服务仍在本地采样。需要在 7dg 故障期间独立登录时需另配鉴权。7dg 源码仅在 frontend/index.html 引入 /monitor/7dg-status.js，后续发布 7dg 时保留该标签即可。网站总览每 15 秒读取一次 /monitor/api/summary，完整面板每 5 秒读取一次 /monitor/api/status。网站摘要展示香港主机负载、在线数量及告警和离线节点。
+2. 将目标主机和指纹分别写入 `sshHost`、`sshFingerprint`。在本机创建 `deploy/hk.known_hosts`，只保存一行，三个字段用空格分开，去掉公钥末尾的注释。
 
-## 指标和存储
+   ```text
+   192.0.2.10 ssh-ed25519 替换为控制台中的完整公钥Base64字段
+   ```
 
-- Linux 采集系统 CPU、MemAvailable、根分区、系统运行时长和网卡收发字节差值。排除回环与常见容器网桥，其他虚拟接口仍可能重复计数。首个网络样本没有差值，显示横线。容量和速率按 1024 进制换算。macOS 预览将空闲页及文件缓存视为可回收内存。
-- 任一资源使用率达到 90% 或 20 秒无上报，在面板内显示告警和恢复记录。最多展示最近 24 小时的 200 次变化。历史按小时写入 /var/lib/fswl-monitor 的 JSONL，保存 24 小时及边界小时。重启可恢复历史。长时间图表按时间段取最后一次采样，短时峰值可能未显示。
-- 在线的已配对 Linux 和 Windows 节点可由管理员输入完整服务器名称确认后重启。每个节点两分钟内最多接受一次请求，指令两分钟过期。面板显示排队、探针已接收、重启后重新上线、失败或过期状态。
-- Linux 探针使用独立控制密钥拉取固定 `reboot` 动作。服务账户只获准通过 sudo 执行 `systemctl reboot`。Windows 探针计划任务以 SYSTEM 身份运行，只调用系统 `shutdown.exe` 的重启参数。探针通过开机时间或 Linux boot ID 确认重启结果，无法确认时不会报告成功。
-- 香港主机本身由面板直接采集，不通过远端探针控制，因此面板不提供重启香港主机的按钮。重启远端服务器会中断该机服务，请在操作前确认没有重要任务运行。
-- 配置文件 /etc/fswl-monitor.env，服务文件 /etc/systemd/system/fswl-monitor.service。查看服务可用 systemctl status fswl-monitor 和 journalctl -u fswl-monitor -n 80。调整配置后运行 systemctl restart fswl-monitor。生产环境保持 MONITOR_PREVIEW=false。
+3. 在项目根目录运行校验，然后双击 [部署到香港.command](部署到香港.command) 或在终端执行脚本。
 
-## 为其他服务器安装探针
+   ```bash
+   python3 -B deploy/site_config.py ssh
+   bash ./部署到香港.command
+   ```
 
-1. 在香港主机用本次生成的 `release/fswl-monitor.pyz` 安装或升级面板。香港主机由面板直接采集，无需再装探针。部署脚本保留已有的节点和数据文件。
-2. 使用 7DG 管理员登录 https://7dg.itfswl.top/monitor/ ，打开「服务器 → 添加服务器」，填写容易辨认的名称，点击「生成配对码」。只在香港面板生成正式配对码，本机预览的配对码不可跨面板使用。
-3. 选择 Linux 或 Windows，将该页的安装命令复制到要监控的服务器。命令会从 7DG 下载探针，核对 SHA-256 再运行。根据提示单独粘贴一次性配对码。安装命令中没有密钥。配对码有效期 15 分钟，请勿公开或转发给他人。
-4. 约 5 至 15 秒后在列表确认「在线」和实时读数，点击节点查看历史。每台机器单独添加一次，无需填写公网 IP。远端只需能访问 `https://7dg.itfswl.top` 的 443 端口。没有配对的节点显示「待接入」，不会触发离线告警。
+4. 再次核对指纹后输入 `yes`。脚本使用 `root` 和 SSH 22 端口，严格校验主机公钥、上传包并复核摘要。SSH 提示输入密码时不会回显。自定义账号或端口可使用 [macOS 发布台](publisher/README.md)。
 
-### Linux
+### 4. 验证部署
 
-适用于带 systemd、/usr/bin/python3（3.6+）的发行版，安装命令还使用 curl 和 sha256sum。请确保已安装 sudo，且可用 visudo 校验重启规则。可在该机的宝塔 root 终端执行。也可直接将 release/fswl-agent.py 上传到 /root/，运行 `python3 /root/fswl-agent.py`。脚本创建低权限服务用户 fswl-probe，配置保存在 /etc/fswl-probe.env，开机自动启动。查看日志用 `journalctl -u fswl-probe -n 30`。卸载用 `python3 /opt/fswl-probe/fswl-agent.py uninstall`。
+安装器会备份站点配置与首页，安装并重启 `fswl-monitor`，检查采样写入、匿名访问拒绝、Nginx 配置以及站点 HTTPS 响应。随后为站点加入 `/monitor/` 代理和首页状态脚本。可在面板主机验证以下项目。
 
-### Windows
+```bash
+systemctl is-active fswl-monitor
+journalctl -u fswl-monitor -n 40 --no-pager -l
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8796/monitor/api/status
+```
 
-面向 Windows Server 2016+ 的 Windows PowerShell 5.1。使用管理员身份打开 Windows PowerShell，按网页提示操作。也可把 release/fswl-agent.ps1 复制到当前用户主目录，再执行 `& "$HOME\fswl-agent.ps1"`。如组织要求脚本签名，请按本机策略审批或签名。探针使用本机 CIM 和 .NET 读取 CPU、物理内存、系统盘、开机时长和网卡吞吐量。计划任务名为 FUTSU Host Metrics，开机后使用 SYSTEM 身份运行。查看状态用 `Get-ScheduledTask -TaskName 'FUTSU Host Metrics'`。卸载用 `& "$env:ProgramFiles\FUTSU Probe\fswl-agent.ps1" -Uninstall`。
+预期服务状态是 `active`，未携带登录信息访问状态接口返回 `401`。用 7DG 管理员账号登录，在总览页点击「查看监控」，确认主机读数和采样时间持续更新。
 
-### 配对管理
+<a id="agents"></a>
 
-- 节点的「管理」按钮支持改名、重新生成配对码及移除。新码会替换尚未使用的旧码，现有探针在新码成功配对后失去权限。若关闭配对窗口或配对超时，可在管理中重新生成。请勿为两台不同的服务器重复使用同一个节点。
-- 节点注册信息在香港机 /var/lib/fswl-monitor/agents.json，服务端保存随机配对码和上报密钥的 SHA-256 摘要。备份时请一并保留这个文件。移除后立刻撤销上报，磁盘上的旧采样按历史保留时间清理。面板不会在远端执行卸载命令，请在远端单独卸载探针。
-- 服务器列表的联调截图使用本机与模拟数据，见 preview/servers.png、preview/servers-mobile.png。
+## 接入 Linux 与 Windows 服务器
 
-## 旧版 Java 探针兼容配置
+### 添加节点
 
-原有环境变量节点继续工作，标记为「配置文件」。仅此方式需要手工修改香港机配置，新节点推荐从网页添加。
+1. 用管理员账号打开正式站点的 `/monitor/`，进入「服务器 → 添加服务器」。
+2. 输入唯一名称，例如「新加坡 · 应用服务器」。名称最长 40 个字符。生成配对码后选定 Linux 或 Windows。
+3. 在**目标服务器**执行弹窗显示的安装命令。它会从本站下载探针，核对 SHA-256，再运行安装程序。
+4. 根据提示单独粘贴配对码。配对码仅能使用一次，有效期 15 分钟。不要把它写进命令、工单或截图。
+5. 通常 5 至 15 秒内出现首条读数。确认状态为「在线」或「告警」，点击服务器查看详情。每台机器使用独立节点。
 
-在香港机 /etc/fswl-monitor.env 设置 MONITOR_AGENTS。每项写成 节点ID:显示名称:独立随机密钥，多项用英文逗号分隔，例如 `edge1:边缘节点:替换成独立随机密钥`。ID 仅小写字母、数字、短横线，最长 32 位。每个节点使用独立的至少 32 位随机密钥，可在服务器上用 openssl rand -hex 32 生成，文件权限设为 600。重启面板服务。
+### Linux 探针
 
-在其他 Linux 主机安装 Java 17+，复制 JAR 到 /opt/fswl-monitor/fswl-monitor.jar，将 agent/fswl-agent.service 复制到 /etc/systemd/system/。创建 root 所有、权限 600 的 /etc/fswl-agent.env，内容如下，替换 ID 与密钥。
+目标机需要 systemd、`/usr/bin/python3`、sudo、visudo 和 useradd。网页命令还会使用 curl 和 sha256sum。可在该机的宝塔 root 终端执行。若已从可信构建机复制生成的探针到 `/root/`，可手动安装。
+
+```bash
+python3 /root/fswl-agent.py
+systemctl status fswl-probe --no-pager -l
+journalctl -u fswl-probe -n 40 --no-pager -l
+```
+
+安装器创建低权限账号 `fswl-probe` 和权限为 `0700` 的 `/var/lib/fswl-probe`。配置在 `/etc/fswl-probe.env`，服务脚本在 `/opt/fswl-probe/`。重启权限由 `/etc/sudoers.d/fswl-probe` 精确限定为系统的 `systemctl reboot`。安装时会用 `visudo` 检查临时规则。
+
+### Windows 探针
+
+目标环境为 Windows Server 2016+ 和 Windows PowerShell 5.1。以管理员身份运行面板给出的命令。若已将生成的 `fswl-agent.ps1` 放到用户主目录，可以手动安装。组织要求脚本签名时，请按本机策略审批或签名。
+
+```powershell
+& "$HOME\fswl-agent.ps1"
+Get-ScheduledTask -TaskName 'FUTSU Host Metrics'
+Get-ScheduledTaskInfo -TaskName 'FUTSU Host Metrics'
+```
+
+探针安装在 `%ProgramFiles%\FUTSU Probe`，通过计划任务以 SYSTEM 身份启动。它使用 CIM 和 .NET 读取 CPU、物理内存、系统盘、开机时间和网卡流量，重启时调用系统 `shutdown.exe`。请保护安装目录中的 `node.json`。
+
+### 更换配对、升级与移除
+
+- **换机或升级**。在原节点的「管理」中生成新配对码，在对应机器重新运行新版安装命令。看到替换提示时，确认机器无误再输入 `YES`。生成新码会使尚未使用的旧码失效，原探针在新配对成功后失去授权。
+- **迁移域名**。构建并发布包含新域名的版本，再逐台更新探针。旧探针仍会访问旧域名。
+- **移除**。面板移除节点会撤销授权并停止展示该节点，旧采样按保留周期清理。卸载程序需在对应机器上单独执行。
+
+```bash
+# Linux，使用 root 终端
+python3 /opt/fswl-probe/fswl-agent.py uninstall
+```
+
+```powershell
+# Windows，使用管理员 PowerShell
+& "$env:ProgramFiles\FUTSU Probe\fswl-agent.ps1" -Uninstall
+```
+
+## 远程重启与安全边界
+
+> [!CAUTION]
+> 重启会中断这台服务器上的所有业务。Windows 重启会强制关闭应用。请先保存数据，确认维护窗口，并准备可用的云厂商控制台。
+
+打开「服务器 → 管理 → 重启服务器」，输入完整名称后点击「确认并重启」。主面板自身的 `local`、旧版配置文件节点、未配对或离线节点无法执行。旧版探针若缺少控制密钥，需要升级并重新配对。
+
+| 状态 | 含义 | 建议 |
+| --- | --- | --- |
+| `queued` | 面板已创建请求，等待探针领取 | 约每 10 秒查询一次，超过 2 分钟未领取则过期 |
+| `dispatched` | 控制接口已发出请求，同一请求不再重复发出 | 等待机器重新启动和回报。连接中断时先检查云控制台 |
+| `completed` | 探针发现 Linux 启动标识或 Windows 开机时间发生变化并回报 | 继续检查目标应用的健康状态 |
+| `failed` | 重启命令失败，或探针约 60 秒后观察到启动标识仍未变化 | 检查探针日志、sudo 或计划任务权限 |
+| `expired` | 请求超过领取期限 | 确认节点在线且之前未重启，再决定是否重试 |
+
+面板每 3 秒刷新弹窗状态。通常同一节点两分钟内的重复请求会被拒绝，失败和过期请求可重试。上报密钥与控制密钥相互独立，控制接口仅支持固定的 `reboot` 动作。项目不提供远程 Shell 或任意命令输入框。面板收到开机确认后，仍需单独检查应用是否恢复。
+
+## 与 7DG 对接
+
+### 登录与首页状态栏
+
+- 正式模式下，面板从同源站点的 `localStorage` 读取 `seven-dg-token`。后端携带 Bearer 令牌调用本机 `GET /api/auth/permissions`，只允许返回 `role = ADMIN` 的用户读写管理接口。
+- [首页脚本](frontend/public/7dg-status.js) 还会读取 `seven-dg-profile` 的角色，在 `.dashboard-page > .metric-strip` 后插入状态栏。它从 `/monitor/api/summary` 获取数据。
+- 安装器需要 `GET /api/site-content` 返回含 `brandNameZh` 的 JSON，未登录访问权限接口应返回 401 或 403。默认鉴权地址为 `http://127.0.0.1:8080`。
+- 重新构建 7DG 前端时，在它的 `index.html` 中保留下面的标签，放在 `</body>` 之前。已经存在时无需重复添加。
+
+```html
+<script defer src="/monitor/7dg-status.js"></script>
+```
+
+### 接口速查
+
+下表路径均相对于 `/monitor/api`。管理接口依赖 7DG 管理员登录。探针接口使用自己的 Bearer 凭据。完整协议见 [BoardController.java](backend/src/main/java/top/itfswl/monitor/BoardController.java)。
+
+| 方法与路径 | 凭据 | 用途 |
+| --- | --- | --- |
+| `GET /summary` | 管理员 | 主页负载、告警与节点状态摘要 |
+| `GET /status?id=local&minutes=15` | 管理员 | 所有节点、选中节点的采样及事件。分钟数可选 15、60、360、1440 |
+| `POST /agents` | 管理员 | 以 `{"name":"边缘节点"}` 创建节点并获取一次性配对码 |
+| `PUT /agents/{id}`、`DELETE /agents/{id}` | 管理员 | 改名或撤销节点 |
+| `POST /agents/{id}/invite` | 管理员 | 重新生成配对码 |
+| `POST /agents/{id}/reboot` | 管理员 | 用 `confirmName` 确认节点，成功提交返回 202 |
+| `GET /agents/{id}/command` | 管理员 | 查询最近一次重启状态 |
+| `POST /pair` | 配对码 | 换取节点 ID、上报密钥与控制密钥 |
+| `POST /report/{id}` | 上报密钥 | 提交一条采样，成功返回 204 |
+| `GET /control/{id}/command` | 控制密钥 | 领取一次请求，无任务时返回 204 |
+| `POST /control/{id}/command/{commandId}/complete` | 控制密钥 | 提交 `completed` 或 `failed` 结果 |
+
+## 运维、数据与回滚
+
+### 配置与数据
+
+| 路径或变量 | 说明 |
+| --- | --- |
+| `/etc/fswl-monitor.env` | 正式环境配置。首次安装从初始模板创建，后续升级保留已有文件。权限应为 `0600` |
+| `MONITOR_NAME` | 主机显示名称，建议使用易于辨认且不与其他节点重复的名称 |
+| `MONITOR_DATA` | 默认 `/var/lib/fswl-monitor`。安装器按此路径检查写入，建议保留默认值 |
+| `MONITOR_AUTH_BASE` | 同机 7DG 的地址。安装器只接受 `http://127.0.0.1:端口` |
+| `MONITOR_PREVIEW` | 正式环境必须为 `false` |
+| `MONITOR_AGENTS` | 兼容旧版手工节点。网页添加的节点无需设置此项 |
+| `/var/lib/fswl-monitor/agents.json` | 配对信息、密钥摘要和最近一次控制状态。备份时与历史数据一并保留 |
+| `/var/lib/fswl-monitor/*.jsonl` | 每小时一个采样文件，保留 24 小时及边界小时。重启后重新加载近期样本 |
+| `/etc/systemd/system/fswl-monitor.service` | 面板服务定义。修改服务文件后先执行 `systemctl daemon-reload` |
+
+CPU、内存或磁盘使用率达到 90% 时记录告警。已接入节点超过 20 秒无上报会被标为离线，尚未配对的节点不触发离线告警。Linux 内存优先读取 `MemAvailable`，磁盘读取根分区。网络速率基于网卡计数差值，复杂虚拟网络可能重复统计。告警只在站内展示。
+
+<details>
+<summary>兼容旧版 Java 只上报节点</summary>
+
+在主机的 `/etc/fswl-monitor.env` 配置 `MONITOR_AGENTS`。每项格式为 `节点ID:名称:随机密钥`，多项用英文逗号分隔。ID 使用小写字母、数字和短横线，最长 32 位。每台机器分别用 `openssl rand -hex 32` 生成随机密钥。修改后重启监控服务。
+
+旧版 Linux 节点使用 Java 17 和本项目 JAR，启动进程时通过受保护的环境文件传入以下变量。
 
 ```ini
-AGENT_URL=https://7dg.itfswl.top/monitor/api/report/edge1
-AGENT_KEY=替换为与该节点对应的随机密钥
+AGENT_URL=https://status.example.org/monitor/api/report/edge1
+AGENT_KEY=替换为对应节点的独立随机密钥
 ```
 
-执行 systemctl daemon-reload 和 systemctl enable --now fswl-agent。代理只通过 HTTPS 发出指标，不监听端口。每个节点约每 5 秒上报一次，断网时不补传。
+启动 `java -jar /opt/fswl-monitor/fswl-monitor.jar` 时检测到 `AGENT_URL` 即进入仅上报模式。此模式不监听端口、不执行重启。新节点推荐使用网页登录配对的 Python 或 PowerShell 探针。
 
-## 本地开发
+</details>
 
-需要 Java 17、Maven、Node 20+。执行 bash deploy/build.sh 可重新构建前端、运行后端测试并生成部署包。仅在本机可使用下列预览命令，打开 http://127.0.0.1:8796/monitor/ 。预览模式跳过鉴权，切勿通过代理公开。
+### 更新与回滚
 
-```sh
-java -jar backend/target/fswl-monitor.jar --monitor.preview=true --monitor.name=本机预览
+1. 备份 `/etc/fswl-monitor.env` 和 `/var/lib/fswl-monitor/`，尤其是 `agents.json`。备份文件应与源码仓库分开存放。
+2. 更新源码后运行 `bash deploy/build.sh`，按首次发布方式重新安装。已有节点和历史记录会保留。仅升级面板无需让所有节点重新配对。
+3. 部署脚本在 `/var/backups/fswl-monitor/` 下创建带时间标记的备份。安装过程中出现错误会尝试恢复。手动回滚请使用部署日志输出的准确路径。
+
+```bash
+# 仅在确认该次备份之后没有其他站点变更时执行
+bash /var/backups/fswl-monitor/替换为本次备份目录名/rollback.sh
 ```
 
-前端开发可在 frontend 下运行 npm run dev。配置测试用 python3 -B -m unittest discover -s deploy。deploy/ui-check.cjs 和 deploy/integration.cjs 是本机 Chrome、Playwright 测试，后者需要先将相邻 7dg 前端用 Vite 构建到 /tmp/fswl-7dg-preview。测试使用模拟权限与真实本机指标。
+回滚会还原该次备份的完整首页、Nginx 站点配置及已有的服务与 JAR，监控数据和环境文件保留。调整环境文件后使用 `systemctl restart fswl-monitor` 让配置生效。
 
-预览图见 preview/desktop.png、preview/mobile.png、preview/dark.png、preview/7dg.png。
+<a id="troubleshooting"></a>
+
+## 故障排查
+
+| 现象 | 优先检查 |
+| --- | --- |
+| 网页提示需要登录或接口返回 401 / 403 | 检查站点同源、7DG 登录状态与 ADMIN 角色。若是探针上报被拒绝，请检查是否已经换机、重新配对或移除节点 |
+| 面板接口返回 503 | 检查 `MONITOR_AUTH_BASE` 及本机 7DG 权限服务是否可达。不要开启预览模式绕过鉴权 |
+| 7DG 首页没有状态栏 | 检查首页脚本标签、`/monitor/7dg-status.js` 的响应、管理员资料和页面挂载点 |
+| 节点一直是「待接入」 | 确认使用正式面板的配对码，15 分钟内只用一次，并检查目标机的 DNS、系统时间、证书和 443 出站连接 |
+| 下载提示 SHA-256 不匹配 | 重新构建并发布完整包，刷新安装弹窗，确认网页和探针来自同一版本。保留校验步骤 |
+| `visudo` 提示找不到 `/etc/sudoers.d/fswl-probe` | 升级到当前安装器，当前版本先校验 `fswl-probe.new`。确认已安装 sudo。不要手工创建空白授权文件 |
+| Linux 探针启动后循环退出 | 运行 `journalctl -u fswl-probe -n 40 --no-pager -l`。若报错定位到创建状态目录，按下方修复 |
+| Windows 探针离线 | 检查 `FUTSU Host Metrics` 任务状态、任务历史、系统时间、脚本策略及目标域名 |
+| `Permission denied (password)` | 核对目标主机、SSH 账号和认证方式。不要重复尝试密码。可以改用宝塔上传安装包 |
+| `Broken pipe` | 网络中断。若已进入远程安装阶段，先检查 `systemctl status fswl-monitor` 和备份目录，再决定是否重试 |
+| 重启按钮不可用或返回 409 / 429 | 确认是已配对的在线远端探针，具备独立控制密钥，且未触发两分钟冷却。已领取的请求先核实执行结果 |
+
+**旧版 Linux 探针的状态目录修复**
+
+如果日志明确显示 `state.mkdir` 触发 `PermissionError`，且服务账号 `fswl-probe` 已存在，可在目标服务器的 root 终端执行以下命令。此操作只修正目录权限并重启探针服务，保留原配对。
+
+```bash
+install -d -o fswl-probe -g fswl-probe -m 700 /var/lib/fswl-probe
+systemctl restart fswl-probe
+systemctl status fswl-probe --no-pager -l
+```
+
+## 开发与测试
+
+| 目录 | 内容 |
+| --- | --- |
+| [frontend/](frontend/) | React 19、TypeScript、Vite，含多节点界面、趋势图和首页嵌入组件 |
+| [backend/](backend/) | Java 17、Spring Boot，含鉴权、采集、历史、配对和控制接口 |
+| [agent/](agent/) | Linux Python、Windows PowerShell 探针源码 |
+| [deploy/](deploy/) | 站点配置模板、Nginx、systemd、打包、回滚与测试工具 |
+| [publisher/](publisher/README.md) | macOS SwiftUI 发布台、SSH 辅助程序与测试 |
+| [preview/](preview/) | 预览和演示截图 |
+
+### 前端调试
+
+保持本地预览后端运行，另开终端执行以下命令。访问 [http://127.0.0.1:5176/monitor/](http://127.0.0.1:5176/monitor/)。Vite 将 `/monitor/api` 代理到本机 8796。
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+### 单元测试与打包检查
+
+```bash
+# 从项目根目录执行
+python3 -B -m unittest discover -s deploy -v
+bash deploy/build.sh
+shasum -a 256 -c release/SHA256SUMS
+python3 release/fswl-monitor.pyz --check
+```
+
+`deploy/build.sh` 会执行 Maven 的 `clean package`，包含 Java 测试。只跑后端测试可以使用 `mvn -f backend/pom.xml test`。Mac 发布台的构建和测试见[独立说明](publisher/README.md)。
+
+### 浏览器联调
+
+需要 Playwright 和 Chromium 或 Chrome。下面将测试依赖放进临时目录，不改变前端锁文件。
+
+```bash
+tools_dir="$(mktemp -d)"
+npm install --prefix "$tools_dir" --no-save playwright
+export NODE_PATH="$tools_dir/node_modules"
+"$tools_dir/node_modules/.bin/playwright" install chromium
+node deploy/integration.cjs
+```
+
+测试使用本机 18797 端口、模拟权限服务和隔离数据目录，覆盖登录权限、两种下载文件的校验值、一次性配对、重启请求和移除节点。测试会模拟领取与回报，不会重启机器。可设置 `CHROME_BIN` 指向现有浏览器，或设置 `FSWL_7DG_DIST` 指向已构建且带首页脚本的 7DG 前端目录。
+
+若已启动本地预览，可在同一测试终端运行响应式界面检查。
+
+```bash
+PREVIEW=http://127.0.0.1:8796/monitor/ node deploy/ui-check.cjs
+```
+
+## 贡献与许可证
+
+欢迎通过 [Issues](https://github.com/oddoov/fswl_monitor_board/issues) 提交功能建议或可复现的问题。请附上操作系统、版本、复现步骤和脱敏日志。不要贴 SSH 密码、私钥、登录令牌、配对码或节点配置。提交 Pull Request 前，请运行对应测试并检查 `git diff --cached`。
+
+Copyright © 2026 oddoov。项目自有代码、部署脚本、探针、发布台和随附的自有素材采用 [GNU Affero General Public License 第 3 版](LICENSE)（`AGPL-3.0-only`）。
+
+- 允许使用、修改、分发和商用，须遵守许可证的版权、授权与对应源码交付要求。
+- 如果修改程序并让用户通过网络与修改版交互，须按第 13 条显著提供免费取得该版本对应源码的方式。应包含构建、安装和运行所需的相关脚本，不要公开线上密钥。
+- 面板底部「项目源码」默认指向本仓库。部署修改版时，请在构建前将 `FSWL_SOURCE_URL` 设为实际版本的公开 HTTPS 源码地址，例如可访问的分支、提交或源码归档。发布前请验证该链接可以取得完整对应源码。
+- 第三方依赖保留原有许可证，参见 [第三方许可声明](THIRD_PARTY_NOTICES.txt) 和 [Maven 依赖](backend/pom.xml)。界面和多节点设计参考了 [哪吒监控](https://github.com/nezhahq/nezha) 的使用方式。

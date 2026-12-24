@@ -1,0 +1,6 @@
+{
+  "domain": "monitor.example.invalid",
+  "sshHost": "",
+  "sshFingerprint": "",
+  "gradesRoot": ""
+}

@@ -52,7 +52,8 @@ struct Workspace: View {
                             .disabled(store.busy).help("网站设置")
                         Menu {
                             Button("在访达中显示项目") { NSWorkspace.shared.open(URL(fileURLWithPath: site.folder)) }
-                            Link("打开监控面板", destination: URL(string:"https://7dg.itfswl.top/monitor/")!)
+                            Link("打开监控面板", destination: URL(string:"https://\(Site.domain)/monitor/")!)
+                            Link("项目源码 · AGPL-3.0", destination: URL(string:"https://github.com/oddoov/fswl_monitor_board")!)
                             if probe.connected { Button("退出探针登录") { probe.logout() } }
                             Divider()
                             Button("移除网站…", role: .destructive) { remove = true }.disabled(store.busy)
@@ -108,7 +109,7 @@ struct Dashboard: View {
     }
     var destination: String {
         switch site.kind {
-        case .monitor: return "7dg.itfswl.top/monitor/  ·  fswl-monitor"
+        case .monitor: return "\(Site.domain)/monitor/  ·  fswl-monitor"
         case .grades: return site.webRoot + "  ·  " + site.unit
         case .java: return site.unit + "  ·  " + site.remoteJar
         case .web: return site.webRoot

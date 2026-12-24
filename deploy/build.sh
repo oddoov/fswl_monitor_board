@@ -15,10 +15,15 @@ if [[ ! -e deploy/monitor.env ]]; then
     install -m 600 deploy/monitor.env.example deploy/monitor.env
 fi
 mkdir -p release
-cp agent/fswl-agent.py agent/fswl-agent.ps1 release/
+if ! grep -qx 'MONITOR_PREVIEW=false' deploy/monitor.env || ! grep -qx 'MONITOR_AGENTS=' deploy/monitor.env; then
+    echo '请关闭预览并清空本地 MONITOR_AGENTS。节点密钥应只保存在服务器。' >&2
+    exit 1
+fi
+cp frontend/dist/fswl-agent.py frontend/dist/fswl-agent.ps1 release/
 export COPYFILE_DISABLE=1
 tar -czf release/fswl-monitor-hk.tar.gz -C "$PWD/backend/target" fswl-monitor.jar \
-  -C "$PWD/deploy" install.sh prepare.py fswl-monitor.service nginx.inc rollback.sh monitor.env
+  -C "$PWD/frontend/dist" site.domain \
+  -C "$PWD/deploy" install.sh prepare.py site_config.py fswl-monitor.service nginx.inc rollback.sh monitor.env
 shasum -a 256 release/fswl-monitor-hk.tar.gz > release/SHA256SUMS
 python3 deploy/baota.py
 python3 release/fswl-monitor.pyz --check
